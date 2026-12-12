@@ -24,6 +24,7 @@ let producer;
 let producerConnection;
 let consumer;
 let consumerStarted = false;
+let billingConsumer;
 
 const getProducer = async () => {
   if (!producer) {
@@ -105,12 +106,46 @@ export const startGarageRequestConsumer = async (onRequest) => {
   }
 };
 
+// Billing has its own group so it receives every request independently of notifications.
+export const startBillingConsumer = async (onRequest) => {
+  if (!isKafkaEnabled || billingConsumer) return false;
+  try {
+    billingConsumer = kafka.consumer({ groupId: process.env.KAFKA_BILLING_GROUP_ID || 'roadresq-billing' });
+    await billingConsumer.connect();
+    await billingConsumer.subscribe({ topic, fromBeginning: true });
+    await billingConsumer.run({
+      eachMessage: async ({ message }) => {
+        if (!message.value) return;
+        let event;
+        try {
+          event = JSON.parse(message.value.toString());
+        } catch (error) {
+          console.error('Invalid Kafka billing event:', error.message);
+          return;
+        }
+        if (event.type === 'garage-request.created' && event.version === 1) {
+          await onRequest(event.data);
+        }
+      },
+    });
+    console.log(`Kafka billing consumer subscribed to ${topic}`);
+    return true;
+  } catch (error) {
+    await billingConsumer?.disconnect().catch(() => {});
+    billingConsumer = undefined;
+    console.error('Kafka billing consumer could not start:', error.message);
+    return false;
+  }
+};
+
 export const disconnectKafka = async () => {
   await Promise.allSettled([
     consumer?.disconnect(),
+    billingConsumer?.disconnect(),
     producer?.disconnect(),
   ]);
   consumer = undefined;
+  billingConsumer = undefined;
   producer = undefined;
   producerConnection = undefined;
   consumerStarted = false;

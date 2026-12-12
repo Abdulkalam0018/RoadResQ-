@@ -8,7 +8,8 @@ import { ApiError } from './utils/ApiError.js';
 import jwt from 'jsonwebtoken'
 import cookie from 'cookie'
 import { getAllowedOriginsForSocket } from './utils/corsOrigins.js'
-import { startGarageRequestConsumer, disconnectKafka, isKafkaEnabled } from './services/kafka.service.js'
+import { startGarageRequestConsumer, startBillingConsumer, disconnectKafka, isKafkaEnabled } from './services/kafka.service.js'
+import { createDraftBill } from './services/billing.service.js'
 import {
     notifyIncomingGarageRequest,
     registerGarageRequestNotifier,
@@ -242,6 +243,7 @@ connectDB()
 
     if (isKafkaEnabled) {
         void startGarageRequestConsumer(notifyIncomingGarageRequest);
+        void startBillingConsumer(createDraftBill);
     } else {
         console.log('Kafka is disabled; garage requests will use the Socket.IO fallback.');
     }

@@ -65,6 +65,7 @@ http://localhost:9000
 | `/api/v1/mechanics/garage-requests/mine` | GET | ✅ (user) | Get my sent requests |
 | `/api/v1/mechanics/garage-requests/incoming` | GET | ✅ (mechanic) | Get incoming requests |
 | `/api/v1/mechanics/garage-requests/:requestId/status` | PATCH | ✅ (mechanic) | Accept / decline / complete request |
+| `/api/v1/billing/mine` | GET | ✅ | List billing drafts for the signed-in requester or mechanic |
 | `/api/v1/chats/` | GET | ✅ | List all my chats |
 | `/api/v1/chats/user/:userId` | GET | ✅ | Get or create chat with a user |
 | `/api/v1/chats/:chatId/messages` | GET | ✅ | Get messages in a chat |
@@ -229,9 +230,21 @@ KAFKA_BROKERS=localhost:9092
 KAFKA_CLIENT_ID=roadresq-api
 KAFKA_GARAGE_REQUEST_TOPIC=roadresq.garage-request.created
 KAFKA_GARAGE_REQUEST_GROUP_ID=roadresq-garage-notifications
+KAFKA_BILLING_GROUP_ID=roadresq-billing
 ```
 
-If `KAFKA_BROKERS` is not set, requests still work locally and use the existing Socket.IO delivery path instead.
+The billing consumer uses its own Kafka group and creates one MongoDB draft per
+request. A unique request index makes event redelivery safe. Drafts contain no
+price or payment information and do not charge the user. Both the requester and
+the assigned mechanic can view their drafts at `/api/v1/billing/mine`.
+
+If Kafka is disabled or publishing fails, the API creates the billing draft
+directly and uses Socket.IO for notification. Kafka delivery is asynchronous,
+so a newly created draft may take a moment to appear. Keep the billing consumer
+running and monitor startup errors: requests published while it is offline are
+processed when it restarts, subject to Kafka retention. The current publisher
+does not use a transactional outbox, so a process failure between saving a
+request and publishing or creating its draft can leave a request without a bill.
 
 ### 3. Create the frontend env file
 

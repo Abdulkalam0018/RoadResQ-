@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { GarageRequest } from '../models/garageRequest.model.js';
 import { User } from '../models/user.model.js';
 import { publishGarageRequestCreated } from '../services/kafka.service.js';
+import { createDraftBill } from '../services/billing.service.js';
 import {
   notifyIncomingGarageRequest,
   notifyGarageRequestUpdated,
@@ -109,6 +110,7 @@ export const createGarageRequest = asyncHandler(async (req, res) => {
   // Running without Kafka remains usable for local development; a configured Kafka
   // broker is the normal delivery path and is consumed in backend/index.js.
   if (!queued) {
+    await createDraftBill(notification);
     notifyIncomingGarageRequest(notification);
   }
 

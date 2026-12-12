@@ -234,9 +234,29 @@ KAFKA_BILLING_GROUP_ID=roadresq-billing
 ```
 
 The billing consumer uses its own Kafka group and creates one MongoDB draft per
-request. A unique request index makes event redelivery safe. Drafts contain no
-price or payment information and do not charge the user. Both the requester and
-the assigned mechanic can view their drafts at `/api/v1/billing/mine`.
+request. A unique request index makes event redelivery safe. Both the requester
+and assigned mechanic can view their bill in the dashboard and through
+`/api/v1/billing/mine`.
+
+### Quotes and Razorpay payments
+
+1. A mechanic accepts a request and sends an itemized quote in INR. The server
+   calculates each line and the total in integer paise. Include taxes, parts,
+   and other charges as explicit items; no tax is added automatically.
+2. The customer reviews and approves the quote, then opens Razorpay Checkout.
+   Approved quotes cannot be edited. Only the assigned customer may pay.
+3. The server checks the Checkout signature and fetches the payment from
+   Razorpay, marking the bill paid only when the matching amount and order have
+   been captured. A mechanic can complete the request after payment.
+
+Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` on
+the backend. Configure a Razorpay webhook for `payment.captured` pointing to
+`https://<backend-host>/api/v1/billing/webhook` using the same webhook secret,
+and enable automatic payment capture in Razorpay. Test with test-mode keys and
+test payments before enabling live keys. A customer can use **Check payment
+status** if checkout closes before confirmation. Payments settle to the
+configured merchant account; mechanic payouts, refunds and tax invoicing are
+not implemented.
 
 If Kafka is disabled or publishing fails, the API creates the billing draft
 directly and uses Socket.IO for notification. Kafka delivery is asynchronous,

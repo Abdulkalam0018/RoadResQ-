@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { GarageRequest } from '../models/garageRequest.model.js';
+import { Billing } from '../models/billing.model.js';
 import { User } from '../models/user.model.js';
 import { publishGarageRequestCreated } from '../services/kafka.service.js';
 import { createDraftBill } from '../services/billing.service.js';
@@ -203,6 +204,11 @@ export const updateGarageRequestStatus = asyncHandler(async (req, res) => {
     }
     request.estimatedArrivalMinutes = eta;
   } else {
+    if (status === 'completed') {
+      if (request.status !== 'accepted') throw new ApiError(409, 'Accept the request before completing it');
+      const paid = await Billing.exists({ request: request._id, status: 'paid' });
+      if (!paid) throw new ApiError(409, 'The customer must pay the approved quote before completion');
+    }
     request.estimatedArrivalMinutes = undefined;
   }
 

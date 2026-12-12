@@ -2,6 +2,7 @@ import express from "express"
 import cors from "cors"
 import cookieParser from "cookie-parser"
 import { configuredOrigins, isAllowedOrigin } from "./utils/corsOrigins.js"
+import { paymentWebhook } from './routes/billing.routes.js'
 
 const app = express()
 
@@ -23,6 +24,7 @@ app.use(cors({
     credentials: true
 }))
 
+app.post('/api/v1/billing/webhook', express.raw({ type: 'application/json', limit: '128kb' }), paymentWebhook)
 app.use(express.json({limit: "16kb"}))
 app.use(express.urlencoded({extended: true, limit: "16kb"}))
 app.use(express.static("public"))

@@ -67,6 +67,15 @@ export const mechanicsAPI = {
     api.patch(`/mechanics/garage-requests/${requestId}/status`, update),
 };
 
+export const billingAPI = {
+  mine: () => api.get('/billing/mine'),
+  quote: (id, items) => api.post(`/billing/${id}/quote`, { items }),
+  approve: (id, totalAmount, quotedAt) => api.post(`/billing/${id}/approve`, { totalAmount, quotedAt }),
+  order: (id) => api.post(`/billing/${id}/order`),
+  verify: (id, response) => api.post(`/billing/${id}/verify`, response),
+  reconcile: (id) => api.post(`/billing/${id}/reconcile`),
+};
+
 // User API calls
 export const userAPI = {
   updateProfile: (userData) => api.patch('/users/update-account-details', userData),

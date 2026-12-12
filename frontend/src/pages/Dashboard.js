@@ -18,7 +18,8 @@ import {
 } from "@mui/material";
 import { LocationOn } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
-import { mechanicsAPI, userAPI } from "../services/api";
+import { mechanicsAPI, userAPI, billingAPI } from "../services/api";
+import RequestBilling from "../components/RequestBilling";
 import { getSocket } from "../services/socket";
 import { useNavigate } from "react-router-dom";
 import LiveTrackingMap from "../components/LiveTrackingMap";
@@ -51,6 +52,8 @@ const Dashboard = () => {
     const [availabilityLoading, setAvailabilityLoading] = useState(false);
     const [availabilityMessage, setAvailabilityMessage] = useState("");
     const [availabilityError, setAvailabilityError] = useState("");
+    const [bills, setBills] = useState([]);
+    const [billingError, setBillingError] = useState("");
     const [garageRequests, setGarageRequests] = useState([]);
     const [requestNotice, setRequestNotice] = useState("");
     const [helpRequests, setHelpRequests] = useState([]);
@@ -146,6 +149,22 @@ const Dashboard = () => {
             fetchGarages();
         }
     }, [user, fetchGarages]);
+
+    const fetchBills = useCallback(async () => {
+        try {
+            const response = await billingAPI.mine();
+            if (!cleanupRef.current) { setBills(response.data?.data || []); setBillingError(""); }
+        } catch (error) {
+            if (!cleanupRef.current) setBillingError(error.response?.data?.message || "Billing is unavailable. Please try again later.");
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!user) return undefined;
+        void fetchBills();
+        const timer = window.setInterval(fetchBills, 15000);
+        return () => window.clearInterval(timer);
+    }, [user, fetchBills]);
 
     const fetchGarageRequests = useCallback(async () => {
         if (cleanupRef.current || user?.userType !== "mechanic") return;
@@ -665,6 +684,8 @@ const Dashboard = () => {
                                             >
                                                 Request: {request.description}
                                             </Typography>
+                                            {billingError ? <Alert severity="warning" sx={{ mt: 2 }}>{billingError}</Alert> :
+                                                <RequestBilling bill={bills.find((bill) => bill.request === requestId)} request={request} isMechanic={false} refresh={fetchBills} />}
                                             {request.status === "accepted" && (
                                                 <Box sx={{ mt: 2 }}>
                                                     <Typography
@@ -1616,11 +1637,7 @@ const Dashboard = () => {
                                                                 variant="contained"
                                                                 color="success"
                                                                 size="small"
-                                                                disabled={
-                                                                    requestResponseLoading[
-                                                                        requestId
-                                                                    ]
-                                                                }
+                                                                disabled={requestResponseLoading[requestId] || bills.find((bill) => bill.request === requestId)?.status !== "paid"}
                                                                 onClick={() =>
                                                                     handleGarageRequestResponse(
                                                                         request,
@@ -1633,6 +1650,8 @@ const Dashboard = () => {
                                                             </Button>
                                                         </Box>
                                                     ) : null}
+                                                    {billingError ? <Alert severity="warning" sx={{ mt: 2 }}>{billingError}</Alert> :
+                                                        <RequestBilling bill={bills.find((bill) => bill.request === requestId)} request={request} isMechanic refresh={fetchBills} />}
                                                 </CardContent>
                                             </Card>
                                         );
